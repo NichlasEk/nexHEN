@@ -346,6 +346,28 @@ fetch_hde() {
     fi
 }
 
+fetch_kstuff() {
+    local dir="$DEPS/ps4-kstuff"
+    local patch="$ROOT/tools/ps4-kstuff-nexhen.patch"
+
+    fetch_latest ps4-kstuff "$KSTUFF_REPO" Makefile "${KSTUFF_DIR-}" || return 1
+
+    if [ -n "${KSTUFF_DIR-}" ]; then
+        log_info "Using the caller-provided ps4-kstuff without nexHEN's compatibility patch"
+        return 0
+    fi
+
+    if git -C "$dir" apply --ignore-whitespace --check "$patch" 2> /dev/null; then
+        git -C "$dir" apply --ignore-whitespace "$patch" || {
+            log_error "Failed to apply tools/ps4-kstuff-nexhen.patch"
+            return 1
+        }
+    elif ! git -C "$dir" apply --ignore-whitespace --reverse --check "$patch" 2> /dev/null; then
+        log_error "tools/ps4-kstuff-nexhen.patch no longer applies to ps4-kstuff"
+        return 1
+    fi
+}
+
 fetch_elfldr() {
     fetch_latest elfldr "$ELFLDR_REPO" headers/notify.h "${ELFLDR_DIR-}" || return 1
 
@@ -360,7 +382,7 @@ fetch_elfldr() {
 
 fetch_deps() {
     fetch_latest lib-ptrace "$PTRACE_REPO" headers/ptrace.h "${PTRACE_DIR-}" &&
-        fetch_latest ps4-kstuff "$KSTUFF_REPO" Makefile "${KSTUFF_DIR-}" &&
+        fetch_kstuff &&
         fetch_latest NineS "$NINES_REPO" headers/nineS.hpp "${NINES_DIR-}" &&
         fetch_json &&
         fetch_hde &&

@@ -1,0 +1,16 @@
+diff --git a/source/core/apply.cpp b/source/core/apply.cpp
+index 7d48b9d..4a0bcf9 100644
+--- a/source/core/apply.cpp
++++ b/source/core/apply.cpp
+@@ -85,7 +85,10 @@ int kstuff_apply() {
+   }
+ 
+   kstuff_remote_play(fw->version);
+-  kstuff_hen_parity(fw->version);
++  // nexHEN owns ShellUI and debug-settings hooks. The ps4-hen parity stage
++  // patches the same process first, so nexHEN rejects the changed bytes and
++  // repeatedly restarts ShellUI. FPKG and ShellCore package patches above are
++  // independent of this optional parity stage.
+ 
+   if (error) {
+     errno = error;

@@ -714,6 +714,11 @@ static bool local_info(std::string &path, uint64_t &size, std::string &content,
 
   size = declared;
 
+  // BGFT runs in the system storage namespace. Homebrew sees the same files
+  // below /data, but storage tasks must receive their /user/data path.
+  if (path.rfind("/data/", 0) == 0)
+    path = "/user" + path;
+
   return true;
 }
 
