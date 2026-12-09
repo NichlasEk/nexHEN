@@ -236,6 +236,13 @@ std::string package_summary(const PackageFile &file) {
   return size.empty() ? name : size + " · " + name;
 }
 
+std::string package_file_summary(const PackageFile &file) {
+  const std::string size = human_size(file.size);
+  const std::string metadata = package_title(file);
+
+  return size.empty() ? metadata : size + " · " + metadata;
+}
+
 std::string package_upload_hint() {
   std::string address = console_ip_address();
 
@@ -299,15 +306,65 @@ std::string package_count(size_t count) {
   return std::to_string(count) + (count == 1 ? " package" : " packages");
 }
 
+std::string package_page_key(const PackageSource &source, size_t page) {
+  return page ? source.key + "_page_" + std::to_string(page + 1) : source.key;
+}
+
+bool package_page(const std::string &key, PackageSource *source,
+                  size_t *page) {
+  for (const PackageSource &candidate : package_sources()) {
+    if (key == candidate.key) {
+      *source = candidate;
+      *page = 0;
+      return true;
+    }
+
+    const std::string prefix = candidate.key + "_page_";
+
+    if (key.rfind(prefix, 0) || key.size() == prefix.size())
+      continue;
+
+    char *end = nullptr;
+    const unsigned long number = strtoul(key.c_str() + prefix.size(), &end, 10);
+
+    if (!end || *end || number < 2)
+      continue;
+
+    *source = candidate;
+    *page = number - 1;
+    return true;
+  }
+
+  return false;
+}
+
+void add_package_page_link(XMLDocument &doc, XMLElement *list,
+                           const PackageSource &source, size_t page,
+                           size_t pages, const char *title) {
+  const std::string key = package_page_key(source, page);
+  XMLElement *row =
+      add_row(doc, list, "link", kPackageSourcePrefix + key, title,
+              "Page " + std::to_string(page + 1) + " of " +
+                  std::to_string(pages),
+              "folder");
+
+  row->SetAttribute("file", (kPackageSourceFile + key + ".xml").c_str());
+  row->SetAttribute("target_id", (kPackagePagePrefix + key).c_str());
+}
+
 void append_package_source(XMLDocument &doc, XMLElement *list,
-                           const PackageSource &source) {
+                           const PackageSource &source, size_t page) {
 #ifdef __PROSPERO__
   pkg_files.clear();
 #endif
 
   const std::vector<QueueEntry> queue = package_queue();
   const std::vector<PackageFile> files = source_files(source, package_files());
+  const size_t pages = (files.size() + kMaxRows - 1) / kMaxRows;
   size_t count = 0;
+
+  if (page >= pages && !files.empty())
+    page = 0;
 
   if (!files.empty()) {
     const std::string what =
@@ -319,9 +376,14 @@ void append_package_source(XMLDocument &doc, XMLElement *list,
     list->LastChildElement()->SetAttribute("confirm_phrase", kConfirmPhrase);
   }
 
-  for (const PackageFile &file : files) {
+  if (page)
+    add_package_page_link(doc, list, source, page - 1, pages, "Previous Page");
+
+  for (size_t index = page * kMaxRows; index < files.size(); index++) {
     if (count >= kMaxRows)
       break;
+
+    const PackageFile &file = files[index];
 
     if (file.path.size() > 1023)
       continue;
@@ -337,10 +399,15 @@ void append_package_source(XMLDocument &doc, XMLElement *list,
       break;
     }
 
-    if (detail.empty())
-      detail = package_summary(file);
+    const bool filename_first = source.key == "data_pkg";
 
-    add_row(doc, list, "button", id, package_title(file), detail, "pkg_file");
+    if (detail.empty())
+      detail = filename_first ? package_file_summary(file)
+                              : package_summary(file);
+
+    add_row(doc, list, "button", id,
+            filename_first ? file_name(file.path) : package_title(file), detail,
+            "pkg_file");
 
 #ifdef __PROSPERO__
     pkg_files.push_back({id, file_name(file.path), file.path});
@@ -349,12 +416,18 @@ void append_package_source(XMLDocument &doc, XMLElement *list,
     count++;
   }
 
+  if (page + 1 < pages)
+    add_package_page_link(doc, list, source, page + 1, pages, "Next Page");
+
   if (!count)
     add_label(doc, list, "id_no_pkgs_label", "No packages here");
-  else if (files.size() > count)
+  else if (pages > 1)
     add_label(doc, list, "id_more_pkgs_label",
-              "Showing " + std::to_string(count) + " of " +
-                  std::to_string(files.size()) +
+              "Showing " + std::to_string(page * kMaxRows + 1) + "-" +
+                  std::to_string(page * kMaxRows + count) + " of " +
+                  std::to_string(files.size()) + " · " +
+                  "Page " + std::to_string(page + 1) + " of " +
+                  std::to_string(pages) +
                   " · Install All queues every one");
 }
 }
@@ -437,32 +510,35 @@ std::string package_source_key(const std::string &resource) {
   const size_t from = at + marker.size();
   const std::string key = resource.substr(from, resource.size() - from - 4);
 
-  for (const PackageSource &source : package_sources())
-    if (source.key == key)
-      return key;
+  PackageSource source;
+  size_t page = 0;
+
+  if (package_page(key, &source, &page))
+    return key;
 
   return {};
 }
 
 std::string package_source_xml(const std::string &key) {
-  for (const PackageSource &source : package_sources()) {
-    if (source.key != key)
-      continue;
+  PackageSource source;
+  size_t page = 0;
 
-    XMLDocument doc;
-    XMLElement *list = begin_settings_doc(
-        doc, (kPackagePagePrefix + key).c_str(), source.title);
+  if (!package_page(key, &source, &page))
+    return {};
 
-    append_package_source(doc, list, source);
+  XMLDocument doc;
+  const std::string title =
+      source.title + (page ? " · Page " + std::to_string(page + 1) : "");
+  XMLElement *list = begin_settings_doc(
+      doc, (kPackagePagePrefix + key).c_str(), title);
+
+  append_package_source(doc, list, source, page);
 
 #ifdef __ORBIS__
-    append_footer(doc, list);
+  append_footer(doc, list);
 #endif
 
-    return print_settings_doc(doc);
-  }
-
-  return {};
+  return print_settings_doc(doc);
 }
 
 std::string package_source_root(const std::string &id) {
