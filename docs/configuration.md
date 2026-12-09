@@ -49,7 +49,7 @@ Payloads, plugins and packages are found in several places, so you can keep them
 | --- | --- | --- |
 | Payloads | `/data/nexHEN/payloads`, `/data/nexHEN/plugins`, `/data/payloads`, `payloads` on each drive | PS4: `.elf`, `.bin` · PS5: `.elf`, `.self` |
 | Plugins | `/data/nexHEN/plugins`, `/data/plugins`, `plugins` on each drive | `.prx`, `.sprx`, `.elf`, `.self` |
-| Packages | `/data/nexHEN/pkgs`, `/data/pkgs`, `pkgs` on each drive | `.pkg` |
+| Packages | `/data/nexHEN/pkgs`, `/data/pkgs`, `/data/pkg`, `pkgs` on each drive | `.pkg` |
 
 "Each drive" means `/mnt/usb0` to `/mnt/usb7` and `/mnt/ext0` to `/mnt/ext7`. `payload.bin` and `eboot.bin` are never listed as payloads.
 

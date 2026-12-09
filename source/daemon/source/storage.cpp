@@ -93,6 +93,9 @@ std::vector<std::string> storage_folders(const char *name) {
   std::vector<std::string> folders = {std::string(HEN_DIRECTORY) + name,
                                       std::string(DATA_DIR) + name};
 
+  if (std::string(name) == "pkgs")
+    folders.push_back(DATA_DIR "pkg");
+
   for (const char *family : {"/mnt/usb", "/mnt/ext"})
     for (int index = 0; index < 8; index++)
       folders.push_back(family + std::to_string(index) + '/' + name);

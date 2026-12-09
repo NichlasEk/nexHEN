@@ -19,7 +19,7 @@ along with this program; see the file COPYING. If not, see
 #include "version.h"
 
 #define PS4_VERSION "v1.00"
-#define PS4_BUILD "902"
+#define PS4_BUILD "903"
 
 #define PS5_VERSION "v1.00"
 #define PS5_BUILD "902"
